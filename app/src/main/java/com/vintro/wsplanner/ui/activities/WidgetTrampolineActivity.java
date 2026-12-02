@@ -11,6 +11,7 @@ import com.vintro.wsplanner.data.ScheduleRepository;
 import com.vintro.wsplanner.data.preferences.PreferencesManager;
 import com.vintro.wsplanner.network.MoodleAutologinManager;
 import com.vintro.wsplanner.notifications.OnlineLessonNotificationManager;
+import com.vintro.wsplanner.ui.helpers.UIHelper;
 import com.vintro.wsplanner.ui.widgets.WidgetActionHelper;
 import com.vintro.wsplanner.utils.AppExecutors;
 import com.vintro.wsplanner.utils.Logger;
@@ -51,9 +52,20 @@ public class WidgetTrampolineActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent intent = getIntent();
+        UIHelper.setupTransparentTrampolineWindow(this);
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
         String action = intent != null ? intent.getStringExtra(EXTRA_TRAMPOLINE_ACTION) : null;
-        Logger.d(TAG + ".onCreate", "Executing widget trampoline action: " + action);
+        Logger.d(TAG + ".handleIntent", "Executing widget trampoline action: " + action);
 
         if (ACTION_OPEN_EXCEL.equals(action)) {
             if (!PreferencesManager.isOnboardingCompleted(this)

@@ -71,14 +71,18 @@
             android:name=".ui.activities.WidgetTrampolineActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:launchMode="singleInstance"
             android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:taskAffinity=""
+            android:theme="@style/Theme.WSPlanner.TranslucentTrampoline" />
         <activity
             android:name=".ui.activities.NotificationActionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:launchMode="singleInstance"
             android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:taskAffinity=""
+            android:theme="@style/Theme.WSPlanner.TranslucentTrampoline" />
         <activity
             android:name=".ui.activities.StudentPanelActivity"
             android:exported="false"

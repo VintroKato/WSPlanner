@@ -16,6 +16,7 @@ import com.vintro.wsplanner.network.MoodleAutologinManager;
 import com.vintro.wsplanner.network.PUW;
 import com.vintro.wsplanner.network.StudyPlanScraper;
 import com.vintro.wsplanner.notifications.OnlineLessonNotificationManager;
+import com.vintro.wsplanner.ui.helpers.UIHelper;
 import com.vintro.wsplanner.utils.AppExecutors;
 import com.vintro.wsplanner.utils.Logger;
 
@@ -50,7 +51,18 @@ public class NotificationActionActivity extends Activity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Intent intent = getIntent();
+        UIHelper.setupTransparentTrampolineWindow(this);
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(@Nullable Intent intent) {
         String action = intent != null ? intent.getStringExtra(EXTRA_ACTION) : null;
         int notificationId = intent != null ? intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0) : 0;
 
@@ -61,7 +73,7 @@ public class NotificationActionActivity extends Activity {
             }
         }
 
-        Logger.i(TAG + ".onCreate", "Executing notification action: " + action);
+        Logger.i(TAG + ".handleIntent", "Executing notification action: " + action);
 
         if (!ACTION_OPEN_PUW_COURSE.equals(action)) {
             openMainApp();

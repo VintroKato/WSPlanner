@@ -1,2 +1,2 @@
-- Replaced the "Open App" button on the daily widget with PUW button with auto-login
-- Tapping date header on daily widget now opens the app
+- Fixed black status bar flash when opening PUW or Excel from widgets or notifications
+- Opening PUW or Excel from widgets no longer brings the app up from the background
