@@ -184,7 +184,7 @@ public class DailyScheduleWidget extends AppWidgetProvider {
         if (!WidgetActionHelper.isScheduleConfigured(context)) {
             views.setViewVisibility(R.id.widget_daily_btn_excel, View.GONE);
             views.setViewVisibility(R.id.widget_daily_btn_refresh, View.GONE);
-            views.setViewVisibility(R.id.widget_daily_btn_app, View.GONE);
+            views.setViewVisibility(R.id.widget_daily_btn_puw, View.GONE);
             views.setViewVisibility(R.id.widget_daily_list, View.GONE);
             WidgetActionHelper.bindEmptyStateSetup(context, views);
 
@@ -220,23 +220,30 @@ public class DailyScheduleWidget extends AppWidgetProvider {
 
         boolean showExcel = PreferencesManager.isWidgetShowExcel(context);
         boolean showRefresh = PreferencesManager.isWidgetShowRefresh(context);
-        boolean showApp = PreferencesManager.isWidgetShowApp(context);
+        boolean showPuw = PreferencesManager.isWidgetShowPuw(context);
 
         views.setViewVisibility(R.id.widget_daily_btn_excel, showExcel ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_daily_btn_refresh, showRefresh ? View.VISIBLE : View.GONE);
         applyRefreshStateViews(context, views, currentRefreshState.get());
-        views.setViewVisibility(R.id.widget_daily_btn_app, showApp ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_daily_btn_puw, showPuw ? View.VISIBLE : View.GONE);
 
-        // bind bal-safe activity pending intents for excel and app launch
+        // bind bal-safe activity pending intents for excel, puw, and app launch
         PendingIntent excelPending = PendingIntent.getActivity(
                 context,
                 widgetId + 4000,
                 WidgetTrampolineActivity.createOpenExcelIntent(context),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
+        PendingIntent puwPending = PendingIntent.getActivity(
+                context,
+                widgetId + 5000,
+                WidgetTrampolineActivity.createOpenPuwIntent(context),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_daily_date_container, appPendingIntent);
         views.setOnClickPendingIntent(R.id.widget_daily_btn_excel, excelPending);
         views.setOnClickPendingIntent(R.id.widget_daily_btn_refresh, createBroadcastPendingIntent(context, widgetId, ACTION_DAILY_REFRESH));
-        views.setOnClickPendingIntent(R.id.widget_daily_btn_app, appPendingIntent);
+        views.setOnClickPendingIntent(R.id.widget_daily_btn_puw, puwPending);
         views.setOnClickPendingIntent(R.id.widget_empty_state, appPendingIntent);
 
         // remote adapter setup for lesson list
@@ -284,7 +291,7 @@ public class DailyScheduleWidget extends AppWidgetProvider {
         }
         WidgetActionHelper.applyEmptyStateTheme(context, views, isLight);
         views.setInt(R.id.widget_daily_refresh_icon, "setColorFilter", actionIconColor);
-        views.setInt(R.id.widget_daily_btn_app, "setColorFilter", actionIconColor);
+        views.setImageViewResource(R.id.widget_daily_btn_puw, isLight ? R.drawable.ic_wspa_logo_light : R.drawable.ic_wspa_logo_dark);
     }
 
     private static PendingIntent createOpenAppPendingIntent(Context context, int widgetId) {

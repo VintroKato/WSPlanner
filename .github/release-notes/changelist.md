@@ -1,4 +1,2 @@
-- Added reminder notifications for online classes on PUW
-- Notifications include a quick "Open in PUW" button to jump straight to the course
-- Added notification settings with flexible timing (0, 5, 10, 15 min, or a custom value) and support for multiple reminders per class
-- Added a one-time prompt on first launch to easily turn on online class reminders
+- Replaced the "Open App" button on the daily widget with PUW button with auto-login
+- Tapping date header on daily widget now opens the app

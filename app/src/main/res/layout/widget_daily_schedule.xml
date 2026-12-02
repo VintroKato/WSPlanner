@@ -15,6 +15,7 @@
         android:layout_marginBottom="8dp">
 
         <LinearLayout
+            android:id="@+id/widget_daily_date_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
@@ -117,13 +118,13 @@
             </FrameLayout>
 
             <ImageView
-                android:id="@+id/widget_daily_btn_app"
+                android:id="@+id/widget_daily_btn_puw"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_widget_icon_btn"
-                android:contentDescription="@string/widget_action_open_app"
+                android:contentDescription="@string/schedule_open_puw_desc"
                 android:padding="5dp"
-                android:src="@drawable/ic_arrow_outward" />
+                android:src="@drawable/ic_wspa_logo_dark" />
         </LinearLayout>
     </RelativeLayout>
 

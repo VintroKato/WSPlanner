@@ -175,7 +175,7 @@
     <string name="widget_action_break_title">Gdy trwa przerwa lub zajęcia zakończone</string>
     <string name="widget_show_excel_btn">Przycisk otwarcia Excel</string>
     <string name="widget_show_refresh_btn">Przycisk odświeżenia</string>
-    <string name="widget_show_app_btn">Przycisk przejścia do aplikacji</string>
+    <string name="widget_show_puw_btn">Przycisk otwarcia PUW</string>
     <string name="widget_btn_visibility_title">Przyciski szybkich akcji</string>
     <string name="widget_theme_title">Tło widżetu</string>
     <string name="widget_theme_system">Systemowy</string>

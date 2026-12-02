@@ -9,7 +9,10 @@ import android.widget.Toast;
 import com.vintro.wsplanner.R;
 import com.vintro.wsplanner.data.ScheduleRepository;
 import com.vintro.wsplanner.data.preferences.PreferencesManager;
+import com.vintro.wsplanner.network.MoodleAutologinManager;
+import com.vintro.wsplanner.notifications.OnlineLessonNotificationManager;
 import com.vintro.wsplanner.ui.widgets.WidgetActionHelper;
+import com.vintro.wsplanner.utils.AppExecutors;
 import com.vintro.wsplanner.utils.Logger;
 import com.vintro.wsplanner.utils.ScheduleFileOpener;
 
@@ -21,6 +24,7 @@ public class WidgetTrampolineActivity extends Activity {
     public static final String EXTRA_MAP_QUERY = "trampoline_map_query";
     public static final String ACTION_OPEN_EXCEL = "open_excel";
     public static final String ACTION_OPEN_MAPS = "open_maps";
+    public static final String ACTION_OPEN_PUW = "open_puw";
 
     public static Intent createOpenExcelIntent(Context context) {
         Intent intent = new Intent(context, WidgetTrampolineActivity.class);
@@ -37,6 +41,13 @@ public class WidgetTrampolineActivity extends Activity {
         return intent;
     }
 
+    public static Intent createOpenPuwIntent(Context context) {
+        Intent intent = new Intent(context, WidgetTrampolineActivity.class);
+        intent.putExtra(EXTRA_TRAMPOLINE_ACTION, ACTION_OPEN_PUW);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        return intent;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -48,16 +59,35 @@ public class WidgetTrampolineActivity extends Activity {
             if (!PreferencesManager.isOnboardingCompleted(this)
                     || !ScheduleRepository.getInstance(this).isConfigurationComplete()) {
                 openMainApp();
-                finish();
-                overridePendingTransition(0, 0);
+                finishSilently();
                 return;
             }
-            Toast.makeText(this, R.string.schedule_opening_file, Toast.LENGTH_SHORT).show();
-            ScheduleFileOpener.openExcelSchedule(this, () -> {
-                if (!isFinishing() && !isDestroyed()) {
-                    finish();
-                    overridePendingTransition(0, 0);
-                }
+            Context localized = OnlineLessonNotificationManager.getLocalizedContext(getApplicationContext());
+            Toast.makeText(localized, localized.getString(R.string.schedule_opening_file), Toast.LENGTH_SHORT).show();
+            ScheduleFileOpener.openExcelSchedule(this, this::finishSilently);
+            return;
+        }
+
+        if (ACTION_OPEN_PUW.equals(action)) {
+            if (!PreferencesManager.isOnboardingCompleted(this)
+                    || !ScheduleRepository.getInstance(this).isConfigurationComplete()) {
+                openMainApp();
+                finishSilently();
+                return;
+            }
+            final Context appContext = getApplicationContext();
+            final Context localized = OnlineLessonNotificationManager.getLocalizedContext(appContext);
+            Toast.makeText(localized, localized.getString(R.string.schedule_opening_puw), Toast.LENGTH_SHORT).show();
+            Logger.i(TAG + ".onCreate", "Opening PUW home screen with autologin from widget");
+
+            AppExecutors.runIo(() -> {
+                MoodleAutologinManager.ResolutionResult resolution =
+                        MoodleAutologinManager.resolveAutologinUriSync(appContext, MoodleAutologinManager.DEFAULT_HOME_URL);
+                AppExecutors.runOnMain(() -> {
+                    Context launchContext = (!isFinishing() && !isDestroyed()) ? WidgetTrampolineActivity.this : appContext;
+                    MoodleAutologinManager.launchExternalBrowser(launchContext, resolution);
+                    finishSilently();
+                });
             });
             return;
         }
@@ -65,14 +95,12 @@ public class WidgetTrampolineActivity extends Activity {
         if (ACTION_OPEN_MAPS.equals(action)) {
             String query = intent != null ? intent.getStringExtra(EXTRA_MAP_QUERY) : null;
             WidgetActionHelper.openLocationInMaps(this, query);
-            finish();
-            overridePendingTransition(0, 0);
+            finishSilently();
             return;
         }
 
         openMainApp();
-        finish();
-        overridePendingTransition(0, 0);
+        finishSilently();
     }
 
     private void openMainApp() {
@@ -80,5 +108,12 @@ public class WidgetTrampolineActivity extends Activity {
         mainIntent.putExtra(MainActivity.EXTRA_TARGET_TAB, R.id.nav_schedule);
         mainIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(mainIntent);
+    }
+
+    private void finishSilently() {
+        if (!isFinishing() && !isDestroyed()) {
+            finish();
+            overridePendingTransition(0, 0);
+        }
     }
 }

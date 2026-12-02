@@ -631,7 +631,7 @@ public class PreferencesManager {
     private static final String KEY_WIDGET_BREAK_ACTION = "widget_break_action_pref";
     private static final String KEY_WIDGET_SHOW_EXCEL = "widget_show_excel_pref";
     private static final String KEY_WIDGET_SHOW_REFRESH = "widget_show_refresh_pref";
-    private static final String KEY_WIDGET_SHOW_APP = "widget_show_app_pref";
+    private static final String KEY_WIDGET_SHOW_PUW = "widget_show_puw_pref";
     private static final String KEY_WIDGET_FORCED_NEXT = "widget_forced_next_";
 
     // get widget visual color theme
@@ -694,14 +694,14 @@ public class PreferencesManager {
         getPreferences(context).edit().putBoolean(KEY_WIDGET_SHOW_REFRESH, show).apply();
     }
 
-    // check if open app button is visible on daily widget header
-    public static boolean isWidgetShowApp(Context context) {
-        return getPreferences(context).getBoolean(KEY_WIDGET_SHOW_APP, true);
+    // check if open puw button is visible on daily widget header
+    public static boolean isWidgetShowPuw(Context context) {
+        return getPreferences(context).getBoolean(KEY_WIDGET_SHOW_PUW, true);
     }
 
-    // set visibility of open app button on daily widget header
-    public static void setWidgetShowApp(Context context, boolean show) {
-        getPreferences(context).edit().putBoolean(KEY_WIDGET_SHOW_APP, show).apply();
+    // set visibility of open puw button on daily widget header
+    public static void setWidgetShowPuw(Context context, boolean show) {
+        getPreferences(context).edit().putBoolean(KEY_WIDGET_SHOW_PUW, show).apply();
     }
 
     // check whether specific widget is toggled to show next lesson instead of current

@@ -68,7 +68,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
     private TextView previewDailySubtitle;
     private ImageView previewBtnExcel;
     private ImageView previewBtnRefresh;
-    private ImageView previewBtnApp;
+    private ImageView previewBtnPuw;
     private LinearLayout previewDailyCard1;
     private TextView previewCard1Time;
     private TextView previewCard1Type;
@@ -113,7 +113,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
     private RadioButton radioDailyClickApp;
     private MaterialSwitch switchShowExcel;
     private MaterialSwitch switchShowRefresh;
-    private MaterialSwitch switchShowApp;
+    private MaterialSwitch switchShowPuw;
 
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
 
@@ -203,7 +203,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
         previewDailySubtitle = findViewById(R.id.preview_daily_subtitle);
         previewBtnExcel = findViewById(R.id.preview_btn_excel);
         previewBtnRefresh = findViewById(R.id.preview_btn_refresh);
-        previewBtnApp = findViewById(R.id.preview_btn_app);
+        previewBtnPuw = findViewById(R.id.preview_btn_puw);
         previewDailyCard1 = findViewById(R.id.preview_daily_card_1);
         previewCard1Time = findViewById(R.id.preview_card_1_time);
         previewCard1Type = findViewById(R.id.preview_card_1_type);
@@ -243,7 +243,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
         radioDailyClickApp = findViewById(R.id.radio_daily_click_app);
         switchShowExcel = findViewById(R.id.switch_show_excel);
         switchShowRefresh = findViewById(R.id.switch_show_refresh);
-        switchShowApp = findViewById(R.id.switch_show_app);
+        switchShowPuw = findViewById(R.id.switch_show_puw);
 
         previewPinHint = findViewById(R.id.preview_pin_hint);
         bottomSaveContainer = findViewById(R.id.bottom_save_container);
@@ -368,7 +368,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
         // daily widget action buttons visibility
         switchShowExcel.setChecked(PreferencesManager.isWidgetShowExcel(this));
         switchShowRefresh.setChecked(PreferencesManager.isWidgetShowRefresh(this));
-        switchShowApp.setChecked(PreferencesManager.isWidgetShowApp(this));
+        switchShowPuw.setChecked(PreferencesManager.isWidgetShowPuw(this));
 
         // daily widget lesson click action
         String dailyAction = PreferencesManager.getDailyWidgetLessonAction(this);
@@ -433,8 +433,8 @@ public class WidgetConfigureActivity extends AppCompatActivity {
             if (previewBtnRefresh != null) previewBtnRefresh.setVisibility(checked ? View.VISIBLE : View.GONE);
             savePreferences();
         });
-        switchShowApp.setOnCheckedChangeListener((btn, checked) -> {
-            if (previewBtnApp != null) previewBtnApp.setVisibility(checked ? View.VISIBLE : View.GONE);
+        switchShowPuw.setOnCheckedChangeListener((btn, checked) -> {
+            if (previewBtnPuw != null) previewBtnPuw.setVisibility(checked ? View.VISIBLE : View.GONE);
             savePreferences();
         });
     }
@@ -573,14 +573,14 @@ public class WidgetConfigureActivity extends AppCompatActivity {
             }
             previewBtnExcel.setVisibility(switchShowExcel.isChecked() ? View.VISIBLE : View.GONE);
             previewBtnRefresh.setVisibility(switchShowRefresh.isChecked() ? View.VISIBLE : View.GONE);
-            previewBtnApp.setVisibility(switchShowApp.isChecked() ? View.VISIBLE : View.GONE);
+            previewBtnPuw.setVisibility(switchShowPuw.isChecked() ? View.VISIBLE : View.GONE);
 
             int actionIconColor = ContextCompat.getColor(this, isLight ? R.color.widget_text_light_primary : R.color.widget_text_dark_primary);
             if (previewBtnRefresh != null) {
                 previewBtnRefresh.setImageTintList(ColorStateList.valueOf(actionIconColor));
             }
-            if (previewBtnApp != null) {
-                previewBtnApp.setImageTintList(ColorStateList.valueOf(actionIconColor));
+            if (previewBtnPuw != null) {
+                previewBtnPuw.setImageResource(isLight ? R.drawable.ic_wspa_logo_light : R.drawable.ic_wspa_logo_dark);
             }
         }
     }
@@ -664,14 +664,14 @@ public class WidgetConfigureActivity extends AppCompatActivity {
             if (isDaily) {
                 preview.setViewVisibility(R.id.preview_btn_excel, switchShowExcel.isChecked() ? View.VISIBLE : View.GONE);
                 preview.setViewVisibility(R.id.preview_btn_refresh, switchShowRefresh.isChecked() ? View.VISIBLE : View.GONE);
-                preview.setViewVisibility(R.id.preview_btn_app, switchShowApp.isChecked() ? View.VISIBLE : View.GONE);
+                preview.setViewVisibility(R.id.preview_btn_puw, switchShowPuw.isChecked() ? View.VISIBLE : View.GONE);
+                preview.setImageViewResource(R.id.preview_btn_puw, isLight ? R.drawable.ic_wspa_logo_light : R.drawable.ic_wspa_logo_dark);
 
                 if (isLight) {
                     int lightIconColor = ContextCompat.getColor(this, R.color.widget_text_light_primary);
                     preview.setInt(R.id.widget_preview_daily_root, "setBackgroundResource", R.drawable.bg_widget_light);
                     preview.setTextColor(R.id.preview_daily_title, lightIconColor);
                     preview.setInt(R.id.preview_btn_refresh, "setColorFilter", lightIconColor);
-                    preview.setInt(R.id.preview_btn_app, "setColorFilter", lightIconColor);
                     preview.setInt(R.id.preview_daily_card1, "setBackgroundResource", R.drawable.bg_widget_item_light);
                     preview.setInt(R.id.preview_daily_card2, "setBackgroundResource", R.drawable.bg_widget_item_light);
                     preview.setTextColor(R.id.preview_card1_time, lightIconColor);
@@ -738,7 +738,7 @@ public class WidgetConfigureActivity extends AppCompatActivity {
 
         PreferencesManager.setWidgetShowExcel(this, switchShowExcel.isChecked());
         PreferencesManager.setWidgetShowRefresh(this, switchShowRefresh.isChecked());
-        PreferencesManager.setWidgetShowApp(this, switchShowApp.isChecked());
+        PreferencesManager.setWidgetShowPuw(this, switchShowPuw.isChecked());
 
         String dailyAction = radioDailyClickApp.isChecked() ? PreferencesManager.DAILY_WIDGET_CLICK_OPEN_APP : PreferencesManager.DAILY_WIDGET_CLICK_OPEN_DETAILS;
         PreferencesManager.setDailyWidgetLessonAction(this, dailyAction);
