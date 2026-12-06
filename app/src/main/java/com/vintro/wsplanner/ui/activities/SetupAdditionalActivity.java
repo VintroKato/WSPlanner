@@ -11,6 +11,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -20,8 +21,10 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import com.vintro.wsplanner.R;
 import com.vintro.wsplanner.data.ScheduleRepository;
 import com.vintro.wsplanner.data.preferences.PreferencesManager;
+import com.vintro.wsplanner.enums.AppTheme;
 import com.vintro.wsplanner.enums.DegreeLevel;
 import com.vintro.wsplanner.enums.InputState;
+import com.vintro.wsplanner.enums.Language;
 import com.vintro.wsplanner.enums.StudyMode;
 import com.vintro.wsplanner.network.StudyPlanScraper;
 import com.vintro.wsplanner.notifications.OnlineLessonNotificationScheduler;
@@ -35,6 +38,7 @@ import com.vintro.wsplanner.utils.NetworkUtils;
 
 public class SetupAdditionalActivity extends AppCompatActivity {
     private ImageButton backButton;
+    private ImageButton buttonSettings;
     private LinearLayout contentLayout;
     private View dividerEnglish;
     private View englishContainer;
@@ -48,6 +52,8 @@ public class SetupAdditionalActivity extends AppCompatActivity {
     private Button confirmButton;
 
     private View searchingContainer;
+    private Language currentLanguage;
+    private AppTheme currentTheme;
     private final CourseSetupService courseSetupService = CourseSetupService.getInstance();
 
     @Override
@@ -70,6 +76,7 @@ public class SetupAdditionalActivity extends AppCompatActivity {
         UIHelper.bindOnboardingSteps(this, 4);
 
         backButton = findViewById(R.id.back_button);
+        buttonSettings = findViewById(R.id.button_settings);
         contentLayout = findViewById(R.id.content_layout);
         searchingContainer = findViewById(R.id.searching_container);
         dividerEnglish = findViewById(R.id.divider_english);
@@ -83,7 +90,25 @@ public class SetupAdditionalActivity extends AppCompatActivity {
         studentSurnameInput = findViewById(R.id.student_surname_input);
         confirmButton = findViewById(R.id.confirm_button);
 
-        backButton.setOnClickListener(v -> finish());
+        currentLanguage = PreferencesManager.getLanguagePref(this);
+        currentTheme = PreferencesManager.getThemePref(this);
+
+        if (buttonSettings != null) {
+            buttonSettings.setOnClickListener(v -> {
+                Logger.d("SetupAdditionalActivity", "Opening SettingsActivity from SetupAdditionalActivity");
+                Intent intent = new Intent(this, SettingsActivity.class);
+                intent.putExtra(SettingsActivity.EXTRA_HIDE_WIDGET_SETTINGS, true);
+                startActivity(intent);
+            });
+        }
+
+        backButton.setOnClickListener(v -> handleNavigateBack());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleNavigateBack();
+            }
+        });
 
         englishSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             TransitionManager.beginDelayedTransition(contentLayout, new AutoTransition());
@@ -107,6 +132,40 @@ public class SetupAdditionalActivity extends AppCompatActivity {
         confirmButton.setOnClickListener(v -> finishSetup());
 
         initData();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Language lang = PreferencesManager.getLanguagePref(this);
+        AppTheme theme = PreferencesManager.getThemePref(this);
+        if (lang != currentLanguage || theme != currentTheme) {
+            Logger.i("SetupAdditionalActivity.onResume", "Language or theme changed (" + currentLanguage + "->" + lang + ", " + currentTheme + "->" + theme + "), recreating activity");
+            recreate();
+        }
+    }
+
+    private void handleNavigateBack() {
+        boolean isReOnboarding = getIntent().getBooleanExtra(SetupCourseActivity.EXTRA_FROM_STUDENT_PANEL, false);
+        if (isTaskRoot()) {
+            DegreeLevel degreeLevel = PreferencesManager.getGlobalDegreeLevelPref(this);
+            int year = PreferencesManager.getGlobalYearPref(this);
+            boolean skipSpecialty = (degreeLevel == DegreeLevel.ZERO_YEAR || year == 1);
+            Class<?> targetActivity = skipSpecialty ? SetupCourseActivity.class : SetupSpecialtyActivity.class;
+            Logger.i("SetupAdditionalActivity.handleNavigateBack", "Returning to " + targetActivity.getSimpleName() + " from cold-started additional step");
+            if (!isReOnboarding) {
+                PreferencesManager.setOnboardingStage(
+                        this,
+                        skipSpecialty ? PreferencesManager.ONBOARDING_STAGE_COURSE : PreferencesManager.ONBOARDING_STAGE_SPECIALTY
+                );
+            }
+            Intent intent = new Intent(this, targetActivity);
+            if (isReOnboarding) {
+                intent.putExtra(SetupCourseActivity.EXTRA_FROM_STUDENT_PANEL, true);
+            }
+            startActivity(intent);
+        }
+        finish();
     }
 
     private void initData() {

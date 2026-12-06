@@ -333,8 +333,12 @@ public class CourseSetupService {
                             } else {
                                 Logger.w("CourseSetupService.loadSpecialties", "Downloaded specialty file failed ZIP header verification");
                             }
+                        } else {
+                            Logger.w("CourseSetupService.loadSpecialties", "Specialty schedule download unsuccessful (code=" + response.code() + ", redirectedToLogin=" + finalUrl.contains("/login/") + ")");
                         }
                     }
+                } else {
+                    Logger.w("CourseSetupService.loadSpecialties", "No schedule file URL resolved for " + major + " (" + degreeLevel + ", " + studyMode + ", year " + year + ")");
                 }
 
                 Logger.i("CourseSetupService.loadSpecialties", "Loaded " + specializations.size() + " specialization(s)");

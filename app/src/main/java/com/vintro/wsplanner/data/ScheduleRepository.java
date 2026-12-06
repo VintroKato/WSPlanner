@@ -1132,6 +1132,7 @@ public class ScheduleRepository {
                     && header[2] == 0x03
                     && header[3] == 0x04;
         } catch (IOException e) {
+            Logger.w(TAG + ".isValidZipFile", "Failed reading ZIP header for " + file.getName() + ": " + Logger.formatException(e));
             return false;
         }
     }

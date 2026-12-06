@@ -18,6 +18,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -27,7 +28,9 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.vintro.wsplanner.R;
 import com.vintro.wsplanner.data.preferences.PreferencesManager;
+import com.vintro.wsplanner.enums.AppTheme;
 import com.vintro.wsplanner.enums.InputState;
+import com.vintro.wsplanner.enums.Language;
 import com.vintro.wsplanner.services.CourseSetupService;
 import com.vintro.wsplanner.ui.helpers.AnimationHelper;
 import com.vintro.wsplanner.ui.helpers.UIHelper;
@@ -39,6 +42,7 @@ import java.util.List;
 
 public class SetupSpecialtyActivity extends AppCompatActivity {
     private ImageButton backButton;
+    private ImageButton buttonSettings;
     private View loadingLayout;
     private LinearLayout contentLayout;
     private LinearLayout specialtiesContainer;
@@ -51,6 +55,8 @@ public class SetupSpecialtyActivity extends AppCompatActivity {
     private List<String> availableSpecialties = new ArrayList<>();
     private String selectedSpecialty = null;
     private MaterialCardView selectedCard = null;
+    private Language currentLanguage;
+    private AppTheme currentTheme;
 
     private final CourseSetupService courseSetupService = CourseSetupService.getInstance();
 
@@ -74,6 +80,7 @@ public class SetupSpecialtyActivity extends AppCompatActivity {
         UIHelper.bindOnboardingSteps(this, 3);
 
         backButton = findViewById(R.id.back_button);
+        buttonSettings = findViewById(R.id.button_settings);
         loadingLayout = findViewById(R.id.loading_layout);
         contentLayout = findViewById(R.id.content_layout);
         specialtiesContainer = findViewById(R.id.specialties_container);
@@ -83,7 +90,25 @@ public class SetupSpecialtyActivity extends AppCompatActivity {
         confirmButton = findViewById(R.id.confirm_button);
         skipButton = findViewById(R.id.skip_button);
 
-        backButton.setOnClickListener(v -> finish());
+        currentLanguage = PreferencesManager.getLanguagePref(this);
+        currentTheme = PreferencesManager.getThemePref(this);
+
+        if (buttonSettings != null) {
+            buttonSettings.setOnClickListener(v -> {
+                Logger.d("SetupSpecialtyActivity", "Opening SettingsActivity from SetupSpecialtyActivity");
+                Intent intent = new Intent(this, SettingsActivity.class);
+                intent.putExtra(SettingsActivity.EXTRA_HIDE_WIDGET_SETTINGS, true);
+                startActivity(intent);
+            });
+        }
+
+        backButton.setOnClickListener(v -> handleNavigateBack());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleNavigateBack();
+            }
+        });
 
         manualSpecialtySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             TransitionManager.beginDelayedTransition(contentLayout, new AutoTransition());
@@ -115,6 +140,33 @@ public class SetupSpecialtyActivity extends AppCompatActivity {
         skipButton.setOnClickListener(v -> continueToAdditional(true));
 
         fetchSpecialties();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Language lang = PreferencesManager.getLanguagePref(this);
+        AppTheme theme = PreferencesManager.getThemePref(this);
+        if (lang != currentLanguage || theme != currentTheme) {
+            Logger.i("SetupSpecialtyActivity.onResume", "Language or theme changed (" + currentLanguage + "->" + lang + ", " + currentTheme + "->" + theme + "), recreating activity");
+            recreate();
+        }
+    }
+
+    private void handleNavigateBack() {
+        boolean isReOnboarding = getIntent().getBooleanExtra(SetupCourseActivity.EXTRA_FROM_STUDENT_PANEL, false);
+        if (isTaskRoot()) {
+            Logger.i("SetupSpecialtyActivity.handleNavigateBack", "Returning to SetupCourseActivity from cold-started specialty step");
+            if (!isReOnboarding) {
+                PreferencesManager.setOnboardingStage(this, PreferencesManager.ONBOARDING_STAGE_COURSE);
+            }
+            Intent intent = new Intent(this, SetupCourseActivity.class);
+            if (isReOnboarding) {
+                intent.putExtra(SetupCourseActivity.EXTRA_FROM_STUDENT_PANEL, true);
+            }
+            startActivity(intent);
+        }
+        finish();
     }
 
     private void updateButtonsState() {

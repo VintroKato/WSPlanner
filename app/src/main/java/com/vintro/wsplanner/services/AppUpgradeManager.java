@@ -22,6 +22,7 @@ public class AppUpgradeManager {
     private static final String TAG = "AppUpgradeManager";
     private static final int VERSION_CODE_LEGACY_SANITIZE = 1000002;
     private static final int VERSION_CODE_STORAGE_MIGRATION = 1004002;
+    private static final int VERSION_CODE_SECURE_AAD_MIGRATION = 1005003;
 
     public static void onAppStart(Context context) {
         if (context == null) return;
@@ -55,6 +56,12 @@ public class AppUpgradeManager {
             // migrate legacy external log file into internal filesDir
             Logger.migrateLegacyLogsIfNeeded(appContext);
             Logger.i(TAG, "Storage migration for v1.4.2 completed");
+        }
+
+        // migrations for installs upgrading from v1.5.2 or earlier
+        if (lastVersionCode < VERSION_CODE_SECURE_AAD_MIGRATION) {
+            PreferencesManager.migrateSecurePrefsToV1(appContext);
+            Logger.i(TAG, "Secure preferences AAD migration for v1.5.3 completed");
         }
 
         PreferencesManager.setLastRunVersionCode(appContext, currentVersionCode);

@@ -118,6 +118,7 @@ public class StudyPlanScraper {
         Request request = new Request.Builder().url(url).build();
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful() || response.body() == null) {
+                Logger.w("StudyPlanScraper.findSeminarTeacherInUrl", "Request failed for " + url + " (code=" + response.code() + ")");
                 return null;
             }
             Document doc = Jsoup.parse(response.body().string(), url);
@@ -154,6 +155,7 @@ public class StudyPlanScraper {
 
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful() || response.body() == null) {
+                Logger.w("StudyPlanScraper.getEnglishGroup", "Home page request failed (code=" + response.code() + ")");
                 return null;
             }
 
@@ -194,8 +196,17 @@ public class StudyPlanScraper {
                 Logger.e("StudyPlanScraper.getAvailableCourses", "Home page request failed with code: " + response.code());
                 return new ArrayList<>();
             }
+            String finalUrl = response.request().url().toString();
+            if (finalUrl.toLowerCase(java.util.Locale.ROOT).contains("/login/")) {
+                Logger.w("StudyPlanScraper.getAvailableCourses", "Home page redirected to login URL (" + finalUrl + "); session may have expired");
+                return new ArrayList<>();
+            }
             String html = response.body().string();
-            return parseAvailableCoursesFromHtml(html, client);
+            List<ParsedCourse> parsed = parseAvailableCoursesFromHtml(html, client);
+            if (parsed.isEmpty()) {
+                Logger.w("StudyPlanScraper.getAvailableCourses", "No courses detected on page (finalUrl=" + finalUrl + ", htmlLength=" + html.length() + ")");
+            }
+            return parsed;
         } catch (Exception e) {
             Logger.e("StudyPlanScraper.getAvailableCourses", "Error parsing courses: " + Logger.formatException(e));
             return new ArrayList<>();
@@ -289,7 +300,10 @@ public class StudyPlanScraper {
         if (course.courseUrl == null || course.courseUrl.isEmpty()) return;
         Request request = new Request.Builder().url(course.courseUrl).build();
         try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) return;
+            if (!response.isSuccessful() || response.body() == null) {
+                Logger.w("StudyPlanScraper.fetchCourseDetails", "Failed to load course page " + course.courseUrl + " (code=" + response.code() + ")");
+                return;
+            }
 
             Document doc = Jsoup.parse(response.body().string(), course.courseUrl);
             Elements folderLinks = doc.select("div.activityinstance > a, a[href*='folder/view.php']");
@@ -320,7 +334,10 @@ public class StudyPlanScraper {
         Request request = new Request.Builder().url(folderUrl).build();
 
         try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) return;
+            if (!response.isSuccessful() || response.body() == null) {
+                Logger.w("StudyPlanScraper.processFolderFiles", "Failed to load folder page " + folderUrl + " (code=" + response.code() + ")");
+                return;
+            }
 
             Document doc = Jsoup.parse(response.body().string(), folderUrl);
             Elements files = doc.select("span.fp-filename, a[href*='pluginfile.php']");

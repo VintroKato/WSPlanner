@@ -63,6 +63,7 @@ import okhttp3.OkHttpClient;
 public class SubjectDetailsActivity extends AppCompatActivity {
     private static final String TAG = "SubjectDetailsActivity";
     public static final String PREFS_NOTES_NAME = "subject_notes_prefs";
+    public static final int MAX_NOTE_LENGTH = 2000;
     private static final long NOTES_AUTOSAVE_DEBOUNCE_MS = 500L;
 
     public static final String EXTRA_SUBJECT_NAME = "extra_subject_name";
@@ -275,6 +276,9 @@ public class SubjectDetailsActivity extends AppCompatActivity {
             loaded = prefs.getString(legacyNotePrefKey, "");
         }
         savedNoteText = loaded != null ? loaded : "";
+        if (savedNoteText.length() > MAX_NOTE_LENGTH) {
+            savedNoteText = savedNoteText.substring(0, MAX_NOTE_LENGTH);
+        }
         editSubjectNotes.setText(savedNoteText);
         showNotesSavedState();
 
@@ -326,6 +330,9 @@ public class SubjectDetailsActivity extends AppCompatActivity {
 
     private void persistNotes(String currentText) {
         if (currentText == null) currentText = "";
+        if (currentText.length() > MAX_NOTE_LENGTH) {
+            currentText = currentText.substring(0, MAX_NOTE_LENGTH);
+        }
         if (currentText.equals(savedNoteText)) {
             showNotesSavedState();
             return;

@@ -1,2 +1,4 @@
-- Fixed black status bar flash when opening PUW or Excel from widgets or notifications
-- Opening PUW or Excel from widgets no longer brings the app up from the background
+- Improved security and reliability of saved login credentials across devices and system updates
+- Added back and settings buttons to setup screens so you can return to login or access logs if an error occurs
+- Limited subject notes to 2000 characters
+- Fixed showing or hiding the password on the login screen triggering a re-check

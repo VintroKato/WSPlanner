@@ -75,16 +75,28 @@ public class PreferencesManager {
         }
     }
 
-    // check keystore availability with an active encrypt and decrypt round trip
+    // check keystore availability with active round trip and readability of critical credentials
     public static boolean checkKeystoreHealth(Context context) {
         try {
             SharedPreferences prefs = getEncryptedPreferences(context);
             if (prefs instanceof SecurePreferences) {
-                boolean healthy = ((SecurePreferences) prefs).verifyRoundTrip();
+                SecurePreferences securePrefs = (SecurePreferences) prefs;
+                boolean healthy = securePrefs.verifyRoundTrip();
                 if (!healthy) {
                     Logger.e("PreferencesManager.checkKeystoreHealth", "Keystore round-trip verification failed");
+                    return false;
                 }
-                return healthy;
+                String loginKey = key_login + GLOBAL_ID;
+                if (securePrefs.hasRawKey(loginKey) && securePrefs.getString(loginKey, null) == null) {
+                    Logger.e("PreferencesManager.checkKeystoreHealth", "Stored login entry exists on disk but failed decryption");
+                    return false;
+                }
+                String passwordKey = key_password + GLOBAL_ID;
+                if (securePrefs.hasRawKey(passwordKey) && securePrefs.getString(passwordKey, null) == null) {
+                    Logger.e("PreferencesManager.checkKeystoreHealth", "Stored password entry exists on disk but failed decryption");
+                    return false;
+                }
+                return true;
             }
             return true;
         } catch (Exception e) {
@@ -94,7 +106,7 @@ public class PreferencesManager {
     }
 
     // reset corrupted storage and remove the keystore master key alias so recovery can regenerate it
-    public static void resetCorruptedStorage(Context context) {
+    public static synchronized void resetCorruptedStorage(Context context) {
         try {
             encryptedPrefsInstance = null;
             SecurePreferences.deleteMasterKey();
@@ -126,6 +138,24 @@ public class PreferencesManager {
 
     public static void setLogsSanitized(Context context, boolean sanitized) {
         getPreferences(context).edit().putBoolean("logs_sanitized", sanitized).apply();
+    }
+
+    // one-time migration upgrading legacy v0 encrypted entries to v1 aad-bound format
+    public static void migrateSecurePrefsToV1(Context context) {
+        try {
+            SharedPreferences prefs = getEncryptedPreferences(context);
+            if (prefs instanceof SecurePreferences) {
+                SecurePreferences securePrefs = (SecurePreferences) prefs;
+                if (!securePrefs.verifyRoundTrip()) {
+                    Logger.w("PreferencesManager.migrateSecurePrefsToV1", "Skipping v1 migration because keystore health check failed");
+                    return;
+                }
+                int migrated = securePrefs.migrateLegacyEntries();
+                Logger.d("PreferencesManager.migrateSecurePrefsToV1", "Secure preferences v1 migration finished (migrated=" + migrated + ")");
+            }
+        } catch (Throwable t) {
+            Logger.w("PreferencesManager.migrateSecurePrefsToV1", "Non-fatal error migrating secure preferences to v1: " + Logger.formatException(t));
+        }
     }
 
     // one-time migration hook executed by AppUpgradeManager during upgrades
@@ -229,19 +259,36 @@ public class PreferencesManager {
             if (value != null && !plainPrefs.contains(key)) {
                 plainEditor.putString(key, value);
             }
-            secureEditor.remove(key);
+            if (value != null || plainPrefs.contains(key)) {
+                secureEditor.remove(key);
+            }
         }
     }
 
-    // save global user profile preferences
-    public static void saveGlobalPrefs(Context context, String login, String password, String major, DegreeLevel degreeLevel, StudyMode studyMode, int year, String specialty, String englishGroup) {
+    // save global user profile preferences and return whether encrypted credentials were stored
+    public static boolean saveGlobalPrefs(Context context, String login, String password, String major, DegreeLevel degreeLevel, StudyMode studyMode, int year, String specialty, String englishGroup) {
         Logger.d("PreferencesManager.saveGlobalPrefs", "Saving global preferences: login=" + Logger.maskSensitiveData(login) + ", major=" + major + ", degree=" + degreeLevel + ", mode=" + studyMode + ", year=" + year + ", specialty=" + specialty + ", englishGroup=" + englishGroup);
 
-        SharedPreferences securePrefs = getEncryptedPreferences(context);
-        securePrefs.edit()
-                .putString(key_login + GLOBAL_ID, login)
-                .putString(key_password + GLOBAL_ID, password)
-                .apply();
+        boolean secureSaved = true;
+        if (login != null || password != null) {
+            try {
+                SharedPreferences securePrefs = getEncryptedPreferences(context);
+                SharedPreferences.Editor secureEditor = securePrefs.edit();
+                if (login != null) {
+                    secureEditor.putString(key_login + GLOBAL_ID, login);
+                }
+                if (password != null) {
+                    secureEditor.putString(key_password + GLOBAL_ID, password);
+                }
+                secureSaved = secureEditor.commit();
+                if (!secureSaved) {
+                    Logger.e("PreferencesManager.saveGlobalPrefs", "Failed to commit encrypted credentials to secure storage");
+                }
+            } catch (Exception e) {
+                secureSaved = false;
+                Logger.e("PreferencesManager.saveGlobalPrefs", "Unable to save credentials to secure storage: " + Logger.formatException(e));
+            }
+        }
 
         SharedPreferences plainPrefs = getPreferences(context);
         plainPrefs.edit()
@@ -252,6 +299,7 @@ public class PreferencesManager {
                 .putString(key_specialty + GLOBAL_ID, specialty)
                 .putString(key_english_group + GLOBAL_ID, englishGroup)
                 .apply();
+        return secureSaved;
     }
 
     public static String getGlobalLoginPref(Context context) {
@@ -356,9 +404,13 @@ public class PreferencesManager {
 
     public static void setGlobalStudentNamePref(Context context, String studentName) {
         Logger.d("PreferencesManager.setGlobalStudentNamePref", "Setting global student name: " + Logger.maskName(studentName));
-        getEncryptedPreferences(context).edit()
-                .putString(key_student_name + GLOBAL_ID, studentName)
-                .apply();
+        try {
+            getEncryptedPreferences(context).edit()
+                    .putString(key_student_name + GLOBAL_ID, studentName)
+                    .apply();
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.setGlobalStudentNamePref", "Unable to save student name to secure storage: " + Logger.formatException(e));
+        }
     }
 
     public static String getGlobalStudentSurnamePref(Context context) {
@@ -372,9 +424,13 @@ public class PreferencesManager {
 
     public static void setGlobalStudentSurnamePref(Context context, String studentSurname) {
         Logger.d("PreferencesManager.setGlobalStudentSurnamePref", "Setting global student surname: " + Logger.maskSurname(studentSurname));
-        getEncryptedPreferences(context).edit()
-                .putString(key_student_surname + GLOBAL_ID, studentSurname)
-                .apply();
+        try {
+            getEncryptedPreferences(context).edit()
+                    .putString(key_student_surname + GLOBAL_ID, studentSurname)
+                    .apply();
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.setGlobalStudentSurnamePref", "Unable to save student surname to secure storage: " + Logger.formatException(e));
+        }
     }
 
     public static void deleteGlobalPrefs(Context context) {
@@ -382,22 +438,10 @@ public class PreferencesManager {
 
         try {
             SharedPreferences securePrefs = getEncryptedPreferences(context);
-            securePrefs.edit()
-                    .remove(key_login + GLOBAL_ID)
-                    .remove(key_password + GLOBAL_ID)
-                    .remove(key_major + GLOBAL_ID)
-                    .remove(key_degree_level + GLOBAL_ID)
-                    .remove(key_study_mode + GLOBAL_ID)
-                    .remove(key_year + GLOBAL_ID)
-                    .remove(key_specialty + GLOBAL_ID)
-                    .remove(key_english_group + GLOBAL_ID)
-                    .remove(key_seminar_teacher + GLOBAL_ID)
-                    .remove(key_student_name + GLOBAL_ID)
-                    .remove(key_student_surname + GLOBAL_ID)
-                    .remove(key_specialty_configured + GLOBAL_ID)
-                    .remove(key_detected_student_name)
-                    .remove(key_detected_student_surname)
-                    .apply();
+            securePrefs.edit().clear().commit();
+            if (securePrefs instanceof SecurePreferences) {
+                ((SecurePreferences) securePrefs).clearDecryptedCache();
+            }
         } catch (Exception e) {
             Logger.w("PreferencesManager.deleteGlobalPrefs", "Error clearing secure prefs: " + Logger.formatException(e));
         }
@@ -423,10 +467,14 @@ public class PreferencesManager {
     // store moodle mobile webservice tokens in encrypted preferences only
     public static void saveMoodleTokens(Context context, String token, String privateToken) {
         Logger.d("PreferencesManager.saveMoodleTokens", "Saving encrypted Moodle mobile tokens (hasToken=" + (token != null && !token.isEmpty()) + ", hasPrivateToken=" + (privateToken != null && !privateToken.isEmpty()) + ")");
-        getEncryptedPreferences(context).edit()
-                .putString(key_moodle_token, token)
-                .putString(key_moodle_private_token, privateToken)
-                .apply();
+        try {
+            getEncryptedPreferences(context).edit()
+                    .putString(key_moodle_token, token)
+                    .putString(key_moodle_private_token, privateToken)
+                    .apply();
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.saveMoodleTokens", "Unable to save Moodle tokens to secure storage: " + Logger.formatException(e));
+        }
     }
 
     public static String getMoodleToken(Context context) {
@@ -449,9 +497,13 @@ public class PreferencesManager {
 
     public static void setMoodleUserId(Context context, long userId) {
         Logger.d("PreferencesManager.setMoodleUserId", "Saving encrypted Moodle userId (valid=" + (userId > 0) + ")");
-        getEncryptedPreferences(context).edit()
-                .putLong(key_moodle_user_id, userId)
-                .apply();
+        try {
+            getEncryptedPreferences(context).edit()
+                    .putLong(key_moodle_user_id, userId)
+                    .apply();
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.setMoodleUserId", "Unable to save Moodle userId to secure storage: " + Logger.formatException(e));
+        }
     }
 
     public static long getMoodleUserId(Context context) {
@@ -517,10 +569,14 @@ public class PreferencesManager {
     }
 
     public static void setDetectedStudentName(Context context, String name) {
-        if (name != null && !name.trim().isEmpty()) {
-            getEncryptedPreferences(context).edit().putString(key_detected_student_name, name.trim()).apply();
-        } else {
-            getEncryptedPreferences(context).edit().remove(key_detected_student_name).apply();
+        try {
+            if (name != null && !name.trim().isEmpty()) {
+                getEncryptedPreferences(context).edit().putString(key_detected_student_name, name.trim()).apply();
+            } else {
+                getEncryptedPreferences(context).edit().remove(key_detected_student_name).apply();
+            }
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.setDetectedStudentName", "Unable to save detected student name: " + Logger.formatException(e));
         }
     }
 
@@ -534,10 +590,14 @@ public class PreferencesManager {
     }
 
     public static void setDetectedStudentSurname(Context context, String surname) {
-        if (surname != null && !surname.trim().isEmpty()) {
-            getEncryptedPreferences(context).edit().putString(key_detected_student_surname, surname.trim()).apply();
-        } else {
-            getEncryptedPreferences(context).edit().remove(key_detected_student_surname).apply();
+        try {
+            if (surname != null && !surname.trim().isEmpty()) {
+                getEncryptedPreferences(context).edit().putString(key_detected_student_surname, surname.trim()).apply();
+            } else {
+                getEncryptedPreferences(context).edit().remove(key_detected_student_surname).apply();
+            }
+        } catch (Exception e) {
+            Logger.e("PreferencesManager.setDetectedStudentSurname", "Unable to save detected student surname: " + Logger.formatException(e));
         }
     }
 

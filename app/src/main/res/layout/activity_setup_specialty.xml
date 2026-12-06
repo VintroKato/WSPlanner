@@ -37,6 +37,14 @@
                 android:layout_centerInParent="true"
                 android:layout_marginHorizontal="52dp"
                 android:text="@string/onboarding_specialty_title" />
+
+            <ImageButton
+                android:id="@+id/button_settings"
+                style="@style/WSPlanner.HeaderIconButton"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:contentDescription="@string/settings_title"
+                android:src="@drawable/ic_settings" />
         </RelativeLayout>
 
         <!-- 4-step progress indicator -->

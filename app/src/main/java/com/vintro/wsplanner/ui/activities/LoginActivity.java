@@ -48,6 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class LoginActivity extends AppCompatActivity {
     public static final String EXTRA_FROM_STUDENT_PANEL = "extra_from_student_panel";
+    public static final String EXTRA_PREFILL_CREDENTIALS = "extra_prefill_credentials";
 
     ViewGroup layout;
     EditText loginInput;
@@ -65,6 +66,7 @@ public class LoginActivity extends AppCompatActivity {
     private Language currentLanguage;
     private AppTheme currentTheme;
     private boolean isPasswordVisible = false;
+    private boolean isUpdatingPasswordVisibility = false;
     private boolean isFromStudentPanel = false;
     private final AtomicInteger loginCheckGeneration = new AtomicInteger(0);
 
@@ -141,7 +143,9 @@ public class LoginActivity extends AppCompatActivity {
         loginInput.setOnFocusChangeListener((v, hasFocus) -> updateInputBackgrounds());
         passwordInput.setOnFocusChangeListener((v, hasFocus) -> updateInputBackgrounds());
 
-        if (isFromStudentPanel && icicle == null) {
+        boolean shouldPrefillCredentials = isFromStudentPanel
+                || getIntent().getBooleanExtra(EXTRA_PREFILL_CREDENTIALS, false);
+        if (shouldPrefillCredentials && icicle == null) {
             String savedLogin = PreferencesManager.getGlobalLoginPref(this);
             String savedPassword = PreferencesManager.getGlobalPasswordPref(this);
             if (savedLogin != null) {
@@ -207,7 +211,19 @@ public class LoginActivity extends AppCompatActivity {
         ScheduleRepository.getInstance(this).invalidateCache();
         PreferencesManager.clearVisibleWeekdaysPref(this);
         PreferencesManager.deleteGlobalPrefs(this);
-        PreferencesManager.saveGlobalPrefs(this, login, password, null, null, null, 1, null, null);
+        boolean saved = PreferencesManager.saveGlobalPrefs(this, login, password, null, null, null, 1, null, null);
+        if (!saved) {
+            Logger.e("LoginActivity.handleBtnClick", "Failed to save encrypted credentials; prompting user to reset secure storage");
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.keystore_error_title)
+                    .setMessage(R.string.keystore_error_message)
+                    .setCancelable(false)
+                    .setPositiveButton(R.string.keystore_error_reset, (dialog, which) ->
+                            PreferencesManager.resetCorruptedStorage(this))
+                    .setNegativeButton(R.string.keystore_error_exit, (dialog, which) -> finishAffinity())
+                    .show();
+            return;
+        }
         PreferencesManager.setOnboardingStage(this, PreferencesManager.ONBOARDING_STAGE_COURSE);
         MoodleAutologinManager.prefetchAuthTokensAsync(getApplicationContext());
 
@@ -221,15 +237,23 @@ public class LoginActivity extends AppCompatActivity {
 
     private TextWatcher onChangeHandler(EditText input, Runnable stateUpdater) {
         return new TextWatcher() {
+            private String lastText = input.getText() != null ? input.getText().toString() : "";
+
             @Override
             public void afterTextChanged(Editable editable) {
+                String currentText = editable != null ? editable.toString() : "";
+                if (isUpdatingPasswordVisibility || currentText.equals(lastText)) {
+                    return;
+                }
+                lastText = currentText;
+
                 loginCheckGeneration.incrementAndGet();
                 setConfirmButtonEnabled(false);
                 handler.removeCallbacksAndMessages(null);
                 resetFields();
                 stateUpdater.run();
 
-                if (!editable.toString().isBlank()) {
+                if (!currentText.isBlank()) {
                     handler.postDelayed(LoginActivity.this::checkData, 800);
                 }
             }
@@ -352,6 +376,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private void togglePasswordVisibility() {
         isPasswordVisible = !isPasswordVisible;
+        Logger.d("LoginActivity.togglePasswordVisibility", "Password visibility toggled (visible=" + isPasswordVisible + ")");
         applyPasswordVisibility();
     }
 
@@ -364,30 +389,35 @@ public class LoginActivity extends AppCompatActivity {
         int selectionEnd = passwordInput.getSelectionEnd();
         Typeface typeface = passwordInput.getTypeface();
 
-        if (isPasswordVisible) {
-            passwordInput.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
-            buttonTogglePassword.setImageResource(R.drawable.ic_visibility);
-            buttonTogglePassword.setContentDescription(getString(R.string.hide_password));
-        } else {
-            passwordInput.setTransformationMethod(PasswordTransformationMethod.getInstance());
-            buttonTogglePassword.setImageResource(R.drawable.ic_visibility_off);
-            buttonTogglePassword.setContentDescription(getString(R.string.show_password));
-        }
-
-        int iconColor = UIHelper.getThemeColor(this, R.attr.text_secondary);
-        buttonTogglePassword.setColorFilter(iconColor);
-
-        if (typeface != null) {
-            passwordInput.setTypeface(typeface);
-        }
-
-        Editable text = passwordInput.getText();
-        if (text != null) {
-            if (selectionStart >= 0 && selectionEnd >= 0) {
-                passwordInput.setSelection(Math.min(selectionStart, text.length()), Math.min(selectionEnd, text.length()));
+        isUpdatingPasswordVisibility = true;
+        try {
+            if (isPasswordVisible) {
+                passwordInput.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
+                buttonTogglePassword.setImageResource(R.drawable.ic_visibility);
+                buttonTogglePassword.setContentDescription(getString(R.string.hide_password));
             } else {
-                passwordInput.setSelection(text.length());
+                passwordInput.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                buttonTogglePassword.setImageResource(R.drawable.ic_visibility_off);
+                buttonTogglePassword.setContentDescription(getString(R.string.show_password));
             }
+
+            int iconColor = UIHelper.getThemeColor(this, R.attr.text_secondary);
+            buttonTogglePassword.setColorFilter(iconColor);
+
+            if (typeface != null) {
+                passwordInput.setTypeface(typeface);
+            }
+
+            Editable text = passwordInput.getText();
+            if (text != null) {
+                if (selectionStart >= 0 && selectionEnd >= 0) {
+                    passwordInput.setSelection(Math.min(selectionStart, text.length()), Math.min(selectionEnd, text.length()));
+                } else {
+                    passwordInput.setSelection(text.length());
+                }
+            }
+        } finally {
+            isUpdatingPasswordVisibility = false;
         }
     }
 

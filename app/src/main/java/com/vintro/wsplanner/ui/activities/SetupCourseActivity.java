@@ -15,6 +15,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -23,7 +24,9 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.card.MaterialCardView;
 import com.vintro.wsplanner.R;
 import com.vintro.wsplanner.data.preferences.PreferencesManager;
+import com.vintro.wsplanner.enums.AppTheme;
 import com.vintro.wsplanner.enums.DegreeLevel;
+import com.vintro.wsplanner.enums.Language;
 import com.vintro.wsplanner.enums.StudyMode;
 import com.vintro.wsplanner.models.ParsedCourse;
 import com.vintro.wsplanner.network.StudyPlanScraper;
@@ -40,6 +43,7 @@ public class SetupCourseActivity extends AppCompatActivity {
     public static final String EXTRA_FROM_STUDENT_PANEL = "extra_from_student_panel";
 
     private ImageButton backButton;
+    private ImageButton buttonSettings;
     private View loadingLayout;
     private LinearLayout contentLayout;
     private MaterialCardView majorCard;
@@ -53,6 +57,8 @@ public class SetupCourseActivity extends AppCompatActivity {
     private StudyMode selectedMode;
     private int selectedYear = -1;
     private boolean isReOnboarding = false;
+    private Language currentLanguage;
+    private AppTheme currentTheme;
 
     private List<ParsedCourse> availableCourses = new ArrayList<>();
     private String loadedStudentFullName = null;
@@ -77,6 +83,7 @@ public class SetupCourseActivity extends AppCompatActivity {
         UIHelper.bindOnboardingSteps(this, 2);
 
         backButton = findViewById(R.id.back_button);
+        buttonSettings = findViewById(R.id.button_settings);
         loadingLayout = findViewById(R.id.loading_layout);
         contentLayout = findViewById(R.id.content_layout);
         majorCard = findViewById(R.id.major_card);
@@ -92,14 +99,29 @@ public class SetupCourseActivity extends AppCompatActivity {
         isReOnboarding = getIntent().getBooleanExtra(EXTRA_FROM_STUDENT_PANEL, false)
                 || PreferencesManager.isOnboardingCompleted(this);
 
-        if (backButton != null) {
-            if (isReOnboarding) {
-                backButton.setVisibility(View.VISIBLE);
-                backButton.setOnClickListener(v -> finish());
-            } else {
-                backButton.setVisibility(View.GONE);
-            }
+        currentLanguage = PreferencesManager.getLanguagePref(this);
+        currentTheme = PreferencesManager.getThemePref(this);
+
+        if (buttonSettings != null) {
+            buttonSettings.setOnClickListener(v -> {
+                Logger.d("SetupCourseActivity", "Opening SettingsActivity from SetupCourseActivity");
+                Intent intent = new Intent(this, SettingsActivity.class);
+                intent.putExtra(SettingsActivity.EXTRA_HIDE_WIDGET_SETTINGS, true);
+                startActivity(intent);
+            });
         }
+
+        if (backButton != null) {
+            backButton.setVisibility(View.VISIBLE);
+            backButton.setOnClickListener(v -> handleNavigateBack());
+        }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleNavigateBack();
+            }
+        });
 
         confirmButton.setEnabled(false);
         confirmButton.setAlpha(0.5f);
@@ -107,6 +129,31 @@ public class SetupCourseActivity extends AppCompatActivity {
         confirmButton.setOnClickListener(v -> saveAndContinue());
 
         fetchCourses();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Language lang = PreferencesManager.getLanguagePref(this);
+        AppTheme theme = PreferencesManager.getThemePref(this);
+        if (lang != currentLanguage || theme != currentTheme) {
+            Logger.i("SetupCourseActivity.onResume", "Language or theme changed (" + currentLanguage + "->" + lang + ", " + currentTheme + "->" + theme + "), recreating activity");
+            recreate();
+        }
+    }
+
+    private void handleNavigateBack() {
+        if (isReOnboarding) {
+            Logger.d("SetupCourseActivity.handleNavigateBack", "Returning to StudentPanelActivity");
+            finish();
+            return;
+        }
+        Logger.i("SetupCourseActivity.handleNavigateBack", "Returning to LoginActivity with prefilled credentials");
+        PreferencesManager.setOnboardingStage(this, PreferencesManager.ONBOARDING_STAGE_LOGIN);
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.putExtra(LoginActivity.EXTRA_PREFILL_CREDENTIALS, true);
+        startActivity(intent);
+        finish();
     }
 
     private void fetchCourses() {
@@ -167,7 +214,10 @@ public class SetupCourseActivity extends AppCompatActivity {
 
     private void populateUI(Integer englishGroup, String seminarTeacher) {
         if (availableCourses.isEmpty()) {
-            Toast.makeText(this, R.string.onboarding_load_courses_error, Toast.LENGTH_SHORT).show();
+            Logger.e("SetupCourseActivity.populateUI", "No available courses returned from PUW; showing retry error state");
+            contentLayout.setVisibility(View.GONE);
+            loadingLayout.setVisibility(View.VISIBLE);
+            showCourseLoadError(getString(R.string.onboarding_load_courses_error));
             return;
         }
 
@@ -242,7 +292,10 @@ public class SetupCourseActivity extends AppCompatActivity {
         confirmButton.setAlpha(0.5f);
 
         List<StudyMode> validModes = courseSetupService.getAvailableStudyModes(selectedCourse);
-        if (validModes.isEmpty()) return;
+        if (validModes.isEmpty()) {
+            Logger.w("SetupCourseActivity.updateModes", "No study modes available for course=" + (selectedCourse != null ? selectedCourse.fieldOfStudy : "null") + ", level=" + selectedLevel);
+            return;
+        }
 
         modeLayout.setColumnCount(Math.max(1, validModes.size()));
         for (StudyMode mode : validModes) {
@@ -272,7 +325,10 @@ public class SetupCourseActivity extends AppCompatActivity {
         confirmButton.setAlpha(0.5f);
 
         List<Integer> years = courseSetupService.getAvailableYears(selectedCourse, selectedMode);
-        if (years.isEmpty()) return;
+        if (years.isEmpty()) {
+            Logger.w("SetupCourseActivity.updateYears", "No study years available for course=" + (selectedCourse != null ? selectedCourse.fieldOfStudy : "null") + ", level=" + selectedLevel + ", mode=" + selectedMode);
+            return;
+        }
 
         yearLayout.setColumnCount(Math.max(1, years.size()));
         for (Integer year : years) {
@@ -442,6 +498,7 @@ public class SetupCourseActivity extends AppCompatActivity {
 
     private void saveAndContinue() {
         if (selectedCourse == null || selectedLevel == null || selectedMode == null || selectedYear == -1) {
+            Logger.w("SetupCourseActivity.saveAndContinue", "Incomplete course selection: course=" + (selectedCourse != null ? selectedCourse.fieldOfStudy : "null") + ", level=" + selectedLevel + ", mode=" + selectedMode + ", year=" + selectedYear);
             Toast.makeText(this, R.string.onboarding_select_all_fields, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -450,7 +507,7 @@ public class SetupCourseActivity extends AppCompatActivity {
         PreferencesManager.clearVisibleWeekdaysPref(this);
         StudyPlanScraper.clearUrlCache(this);
 
-        PreferencesManager.saveGlobalPrefs(
+        boolean saved = PreferencesManager.saveGlobalPrefs(
                 this,
                 PreferencesManager.getGlobalLoginPref(this),
                 PreferencesManager.getGlobalPasswordPref(this),
@@ -461,6 +518,9 @@ public class SetupCourseActivity extends AppCompatActivity {
                 PreferencesManager.getGlobalSpecialtyPref(this),
                 PreferencesManager.getGlobalEnglishGroupPref(this)
         );
+        if (!saved) {
+            Logger.e("SetupCourseActivity.saveAndContinue", "Failed saving encrypted credentials during course setup");
+        }
 
         if (loadedStudentFullName != null && !loadedStudentFullName.trim().isEmpty()) {
             PreferencesManager.setGlobalStudentNamePref(this, loadedStudentFullName.trim());
